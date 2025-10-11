@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "vocabulary-learning": {
+      "command": "python3",
+      "args": ["mcp-server.py"],
+      "env": {
+        "VOCABULARY_API_BASE": "http://localhost:3000/api",
+        "CSV_FILE_PATH": "./data/wordlist.csv"
+      },
+      "disabled": false,
+      "autoApprove": [
+        "add_vocabulary_word",
+        "check_word_exists", 
+        "get_vocabulary_stats",
+        "list_recent_words",
+        "search_vocabulary"
+      ]
+    }
+  }
+}

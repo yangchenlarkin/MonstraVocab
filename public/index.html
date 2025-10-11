@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>词汇学习系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <!-- 页面标题和统计信息面板 -->
+        <header class="header">
+            <h1>📚 词汇学习系统</h1>
+            <div class="stats-panel">
+                <div class="stat-item">
+                    <div class="stat-number" id="totalWords">0</div>
+                    <div class="stat-label">总词汇数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="todayLearned">0</div>
+                    <div class="stat-label">今日已学</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="accuracy">0%</div>
+                    <div class="stat-label">正确率</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 导航标签页 -->
+        <nav class="nav-tabs">
+            <button class="nav-tab active" data-page="learn">开始学习</button>
+            <button class="nav-tab" data-page="add">添加词汇</button>
+            <button class="nav-tab" data-page="list">词汇列表</button>
+            <button class="nav-tab" data-page="stats">学习统计</button>
+        </nav>
+
+        <!-- 主内容区域 -->
+        <main class="content">
+            <!-- 学习页面 -->
+            <div class="page active" id="learn-page">
+                <div class="learn-container">
+                    <!-- 学习模式选择器 -->
+                    <div class="mode-selector">
+                        <button class="mode-btn active" data-mode="e2c">英译中</button>
+                        <button class="mode-btn" data-mode="c2e">中译英</button>
+                    </div>
+
+                    <!-- 学习卡片容器 -->
+                    <div id="cardContainer">
+                        <div class="word-card">
+                            <div class="word-display">点击开始学习</div>
+                            <div class="meaning-display" id="meaningDisplay"></div>
+                            <div class="progress-indicator">
+                                准备开始学习
+                            </div>
+                        </div>
+                        <div class="action-buttons" id="actionButtons">
+                            <button class="btn btn-primary" onclick="startLearning()">开始学习</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 添加词汇页面 -->
+            <div class="page" id="add-page">
+                <div class="add-word-form">
+                    <h2>添加新词汇</h2>
+
+                    <div class="message" id="addMessage"></div>
+
+                    <div class="form-group">
+                        <label class="form-label">英文单词/词组 *</label>
+                        <input type="text" class="form-input" id="wordInput" placeholder="例如: algorithm">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">中文释义 *</label>
+                        <textarea class="form-input" id="chineseInput" placeholder="例如: 算法"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">音标</label>
+                        <input type="text" class="form-input" id="phoneticInput" placeholder="例如: /ˈælɡərɪðəm/">
+                    </div>
+
+                    <button class="btn btn-primary" onclick="addWord()">添加词汇</button>
+                </div>
+            </div>
+
+            <!-- 词汇列表页面 -->
+            <div class="page" id="list-page">
+                <div class="word-list-container">
+                    <h2>词汇列表</h2>
+
+                    <!-- 搜索框 -->
+                    <div class="search-box">
+                        <input type="text" id="searchInput" placeholder="🔍 搜索词汇..." oninput="filterWordList()">
+                    </div>
+
+                    <!-- 词汇列表 -->
+                    <div class="word-list" id="wordListContainer">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📚</div>
+                            <div class="empty-state-text">暂无词汇，请先添加一些词汇</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 学习统计页面 -->
+            <div class="page" id="stats-page">
+                <div class="stats-container">
+                    <h2>学习统计</h2>
+
+                    <!-- 基础统计卡片 -->
+                    <div class="stat-card">
+                        <div class="stat-card-title">📊 学习进度</div>
+                        <div class="stat-row">
+                            <span class="stat-label">总词汇数</span>
+                            <span class="stat-value" id="statTotal">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">已学词汇</span>
+                            <span class="stat-value" id="statLearned">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">掌握程度</span>
+                            <span class="stat-value" id="statMastery">0%</span>
+                        </div>
+                    </div>
+
+                    <!-- 今日学习统计 -->
+                    <div class="stat-card">
+                        <div class="stat-card-title">🎯 今日学习</div>
+                        <div class="stat-row">
+                            <span class="stat-label">英译中练习</span>
+                            <span class="stat-value" id="statTodayE2C">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">中译英练习</span>
+                            <span class="stat-value" id="statTodayC2E">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">总练习次数</span>
+                            <span class="stat-value" id="statTodayTotal">0</span>
+                        </div>
+                    </div>
+
+                    <!-- 学习记录统计 -->
+                    <div class="stat-card">
+                        <div class="stat-card-title">📅 学习记录</div>
+                        <div class="stat-row">
+                            <span class="stat-label">累计练习次数</span>
+                            <span class="stat-value" id="statTotalPractice">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">整体正确率</span>
+                            <span class="stat-value" id="statOverallAccuracy">0%</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">学习天数</span>
+                            <span class="stat-value" id="statDays">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="api-client.js"></script>
+    <script src="app.js"></script>
+    <script src="learning-engine.js"></script>
+</body>
+
+</html>

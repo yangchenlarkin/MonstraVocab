@@ -1,0 +1,39 @@
+word,chinese,phonetic
+time complexity,时间复杂度,/taɪm kəmˈpleksəti/
+recursion,递归,/rɪˈkɜːrʒn/
+recurse,递归（动词）,/rɪˈkɜːrs/
+binary search,二分查找,/ˈbaɪnəri sɜːrtʃ/
+median,中位数,/ˈmiːdiən/
+even,偶数,/ˈiːvn/
+odd,奇数,/ɑːd/
+level order traversal,层序遍历,/ˈlevl ˈɔːrdər trəˈvɜːrsl/
+zigzag level order traversal,锯齿形层序遍历,/ˈzɪɡzæɡ ˈlevl ˈɔːrdər trəˈvɜːrsl/
+binary tree,二叉树,/ˈbaɪnəri triː/
+preorder traversal,前序遍历,/priːˈɔːrdər trəˈvɜːrsl/
+inorder traversal,中序遍历,/ɪnˈɔːrdər trəˈvɜːrsl/
+postorder traversal,后序遍历,/poʊstˈɔːrdər trəˈvɜːrsl/
+adjacency list,邻接表,/əˈdʒeɪsənsi lɪst/
+undirected graph,无向图,/ʌndɪˈrektɪd ɡræf/
+directed graph,有向图,/dɪˈrektɪd ɡræf/
+in-degree,入度,/ɪn dɪˈɡriː/
+out-degree,出度,/aʊt dɪˈɡriː/
+degree,度,/dɪˈɡriː/
+2D array,二维数组,/tuː diː əˈreɪ/
+proposition,命题,/ˌprɑːpəˈzɪʃn/
+connected graph,连通图,/kəˈnektɪd ɡræf/
+disconnected graph,非连通图,/ˌdɪskəˈnektɪd ɡræf/
+diagonal,对角线,/daɪˈæɡənl/
+dynamic programming,动态规划,/daɪˈnæmɪk ˈproʊɡræmɪŋ/
+vertex/vertices,顶点,/ˈvɜːrteks/ /ˈvɜːrtɪsiːz/
+disjoint set union (DSU),并查集,/dɪsˈdʒɔɪnt set ˈjuːnjən/
+mathematical induction,数学归纳法,/ˌmæθəˈmætɪkl ɪnˈdʌkʃn/
+source,源,/sɔːrs/
+sink,汇,/sɪŋk/
+traversal,遍历（名词）,/trəˈvɜːrsl/
+traverse,遍历（动词）,/trəˈvɜːrs/
+descendant,后代,/dɪˈsendənt/
+ancestor,祖先,/ˈænsestər/
+parallel,并行,/ˈpærəlel/
+password book,密码本,/ˈpæswɜːrd bʊk/
+indices,索引（复数）,/ˈɪndɪsiːz/
+factorial,阶乘,/fækˈtɔːriəl/

@@ -1,0 +1,37 @@
+{
+  "name": "monstravocab",
+  "version": "1.0.0",
+  "description": "Smart vocabulary learning system for developers with MCP integration",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "vocabulary",
+    "learning",
+    "education",
+    "mcp",
+    "developer-tools",
+    "express",
+    "nodejs"
+  ],
+  "author": "yangchenlarkin",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yangchenlarkin/MonstraVocab.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yangchenlarkin/MonstraVocab/issues"
+  },
+  "homepage": "https://github.com/yangchenlarkin/MonstraVocab#readme",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
