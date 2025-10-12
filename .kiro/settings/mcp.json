@@ -4,7 +4,7 @@
       "command": "python3",
       "args": ["mcp-server.py"],
       "env": {
-        "VOCABULARY_API_BASE": "http://localhost:3000/api",
+        "VOCABULARY_API_BASE": "http://localhost:8964/api",
         "CSV_FILE_PATH": "./data/wordlist.csv"
       },
       "disabled": false,

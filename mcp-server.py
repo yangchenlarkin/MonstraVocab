@@ -26,7 +26,7 @@ import mcp.server.stdio
 import mcp.types as types
 
 # Configuration
-VOCABULARY_API_BASE = "http://localhost:3000/api"
+VOCABULARY_API_BASE = "http://localhost:8964/api"
 CSV_FILE_PATH = "./data/wordlist.csv"
 
 # Initialize the MCP server

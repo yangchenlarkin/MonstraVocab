@@ -139,7 +139,7 @@ MCP配置已自动创建在 `.kiro/settings/mcp.json`
       "command": "python3",
       "args": ["/path/to/your/project/mcp-server.py"],
       "env": {
-        "VOCABULARY_API_BASE": "http://localhost:3000/api",
+        "VOCABULARY_API_BASE": "http://localhost:8964/api",
         "CSV_FILE_PATH": "/path/to/your/project/data/wordlist.csv"
       }
     }
@@ -190,7 +190,7 @@ MCP配置已自动创建在 `.kiro/settings/mcp.json`
 #### 服务器无法启动
 ```bash
 # 检查端口占用
-lsof -i :3000
+lsof -i :8964
 
 # 强制停止相关进程
 ./start.sh 5

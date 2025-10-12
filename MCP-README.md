@@ -42,7 +42,7 @@ Add this to your Claude Desktop MCP configuration:
       "command": "python3",
       "args": ["/path/to/your/vocabulary-project/mcp-server.py"],
       "env": {
-        "VOCABULARY_API_BASE": "http://localhost:3000/api",
+        "VOCABULARY_API_BASE": "http://localhost:8964/api",
         "CSV_FILE_PATH": "/path/to/your/vocabulary-project/data/wordlist.csv"
       }
     }
@@ -162,7 +162,7 @@ pip3 install -r requirements-mcp.txt
 ```
 
 ### Port Conflicts
-If the default port (3000) is in use, update the `VOCABULARY_API_BASE` environment variable in your MCP configuration.
+If the default port (8964) is in use, update the `VOCABULARY_API_BASE` environment variable in your MCP configuration.
 
 ## Integration Tips
 

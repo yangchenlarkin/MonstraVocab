@@ -46,7 +46,7 @@ show_help() {
     echo "  - 后端: Node.js + Express"
     echo "  - 前端: 原生HTML/CSS/JavaScript"
     echo "  - 数据: CSV文件存储"
-    echo "  - 默认端口: 3000"
+    echo "  - 默认端口: 8964"
     echo ""
 }
 
@@ -96,7 +96,7 @@ check_project_files() {
 }
 
 # 默认端口
-PORT=3000
+PORT=8964
 
 # 检查端口是否被占用
 check_port() {

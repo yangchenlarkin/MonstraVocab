@@ -419,7 +419,7 @@ const cors = require('cors');
 const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8964;
 
 // 中间件配置
 app.use(cors());
