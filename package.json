@@ -17,7 +17,7 @@
     "express",
     "nodejs"
   ],
-  "author": "yangchenlarkin",
+  "author": "yangchenlarkin <yangchenlarkin@gmail.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
