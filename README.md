@@ -9,7 +9,7 @@
 ## ✨ 特色功能
 
 - 🎯 **双向学习模式**: 英译中 & 中译英
-- 🤖 **MCP服务器集成**: 在Cursor、Claude Desktop、Kiro中无缝添加词汇
+- 🤖 **MCP服务器集成**: 在Cursor、Claude Desktop、Codex、Kiro中无缝添加词汇
 - 📊 **智能统计分析**: 学习进度追踪和掌握程度评估
 - 🔊 **音标支持**: 完整的发音标注系统
 - 🌐 **跨平台启动**: 支持macOS、Linux、Windows
@@ -104,7 +104,7 @@ http-server -p 8000
 - **学习引擎** - 智能学习算法
 
 ### MCP集成
-- **Model Context Protocol服务器** - 支持Cursor、Claude Desktop、Kiro
+- **Model Context Protocol服务器** - 支持Cursor、Claude Desktop、Codex、Kiro
 - **自然语言接口** - 在编程时轻松添加词汇
 - **双重存储** - API优先，CSV备用
 
@@ -145,6 +145,18 @@ MCP配置已自动创建在 `.kiro/settings/mcp.json`
     }
   }
 }
+```
+
+#### Codex
+在 `~/.codex/config.toml` 文件中添加以下配置：
+```toml
+[mcp_servers.vocabulary-learning]
+command = "python3"
+args = ["/path/to/your/project/mcp-server.py"]
+
+[mcp_servers.vocabulary-learning.env]
+VOCABULARY_API_BASE = "http://localhost:8964/api"
+CSV_FILE_PATH = "/path/to/your/project/data/wordlist.csv"
 ```
 
 ### 使用示例

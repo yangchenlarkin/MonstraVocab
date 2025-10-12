@@ -29,10 +29,10 @@ show_help() {
     echo "  ./start.sh [选项]"
     echo ""
     echo "选项:"
-    echo "  1    生产模式 (默认) - 启动后端服务器"
-    echo "  2    开发模式 - 启动服务器并自动打开浏览器"
-    echo "  3    后台模式 - 服务器在后台运行"
-    echo "  4    调试模式 - 启动服务器并显示详细日志"
+    echo "  1    生产模式 (默认) - 启动后端服务器与MCP服务器"
+    echo "  2    开发模式 - 启动服务器与MCP服务器并自动打开浏览器"
+    echo "  3    后台模式 - 服务器与MCP服务器在后台运行"
+    echo "  4    调试模式 - 启动服务器与MCP服务器并显示详细日志"
     echo "  5    停止服务器 - 停止所有相关进程"
     echo "  -h   显示此帮助信息"
     echo ""
@@ -97,6 +97,10 @@ check_project_files() {
 
 # 默认端口
 PORT=8964
+SERVER_PID_FILE="server.pid"
+MCP_PID_FILE="mcp.pid"
+MCP_LOG_FILE="mcp.log"
+MCP_ENV_READY=0
 
 # 检查端口是否被占用
 check_port() {
@@ -203,20 +207,181 @@ check_dependencies() {
     echo "✅ 关键依赖验证完成"
 }
 
+# 准备MCP运行环境
+ensure_mcp_environment() {
+    if [ "$MCP_ENV_READY" -eq 1 ]; then
+        return 0
+    fi
+
+    echo "🤖 准备 MCP 运行环境..."
+
+    if ! command -v python3 &> /dev/null; then
+        echo "❌ Python3 未安装"
+        echo "💡 安装方法:"
+        case $OS in
+            "macOS")
+                echo "   brew install python3"
+                ;;
+            "Linux")
+                echo "   sudo apt-get install python3  # Ubuntu/Debian"
+                echo "   sudo yum install python3       # CentOS/RHEL"
+                ;;
+            "Windows")
+                echo "   访问: https://python.org 下载安装包"
+                ;;
+        esac
+        return 1
+    fi
+
+    echo "✅ 找到 Python3 $(python3 --version)"
+
+    if [ ! -f "mcp-server.py" ]; then
+        echo "❌ 错误: 找不到 mcp-server.py 文件"
+        return 1
+    fi
+
+    echo "🔍 检查MCP依赖..."
+    if ! python3 -c "import mcp" 2>/dev/null; then
+        echo "⚠️  MCP库未安装"
+        if [ -f "requirements-mcp.txt" ]; then
+            echo "📥 正在安装MCP依赖..."
+            if ! pip3 install -r requirements-mcp.txt --user; then
+                echo "❌ MCP依赖安装失败"
+                return 1
+            fi
+            echo "✅ MCP依赖安装完成"
+        else
+            echo "💡 请运行以下命令安装MCP依赖:"
+            echo "   pip3 install mcp --user"
+            return 1
+        fi
+    fi
+
+    echo "✅ MCP依赖检查完成"
+    MCP_ENV_READY=1
+    return 0
+}
+
+# 等待后端服务器就绪
+wait_for_backend_ready() {
+    local retries=${1:-20}
+    local delay=${2:-1}
+    local endpoint="http://localhost:$PORT/api/words"
+
+    for ((i=1; i<=retries; i++)); do
+        if curl -s "$endpoint" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep "$delay"
+    done
+
+    echo "❌ 后端服务器未在预期时间内就绪 (检查: $endpoint)"
+    return 1
+}
+
+# 启动MCP服务器进程
+start_mcp_process() {
+    local mode=${1:-foreground}
+    local log_mode=${2:-file}
+
+    if ! ensure_mcp_environment; then
+        return 1
+    fi
+
+    export VOCABULARY_API_BASE="http://localhost:$PORT/api"
+    export CSV_FILE_PATH="./data/wordlist.csv"
+
+    if [ "$mode" = "background" ]; then
+        if [ "$log_mode" = "file" ]; then
+            : > "$MCP_LOG_FILE"
+            python3 mcp-server.py >> "$MCP_LOG_FILE" 2>&1 &
+        else
+            python3 mcp-server.py &
+        fi
+    else
+        python3 mcp-server.py &
+    fi
+
+    MCP_PID=$!
+
+    if [ "$mode" = "background" ]; then
+        echo $MCP_PID > "$MCP_PID_FILE"
+        echo "✅ MCP服务器已在后台启动 (PID: $MCP_PID)"
+        if [ "$log_mode" = "file" ]; then
+            echo "📄 MCP日志: $MCP_LOG_FILE"
+        fi
+        return 0
+    fi
+
+    echo "🚀 MCP服务器已启动 (PID: $MCP_PID)"
+    echo "📝 按 Ctrl+C 停止服务器"
+    wait "$MCP_PID"
+    local exit_code=$?
+    MCP_PID=""
+    return $exit_code
+}
+
+# 清理当前会话中启动的进程
+cleanup_tracked_processes() {
+    if [ -n "$MCP_PID" ] && kill -0 "$MCP_PID" 2>/dev/null; then
+        kill "$MCP_PID" 2>/dev/null
+        sleep 1
+        kill -9 "$MCP_PID" 2>/dev/null
+    fi
+
+    if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
+        kill "$SERVER_PID" 2>/dev/null
+        sleep 1
+        kill -9 "$SERVER_PID" 2>/dev/null
+    fi
+
+    if [ -f "$SERVER_PID_FILE" ]; then
+        local pid=$(cat "$SERVER_PID_FILE")
+        if kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null
+            sleep 1
+            kill -9 "$pid" 2>/dev/null
+        fi
+        rm -f "$SERVER_PID_FILE"
+    fi
+
+    if [ -f "$MCP_PID_FILE" ]; then
+        local pid=$(cat "$MCP_PID_FILE")
+        if kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null
+            sleep 1
+            kill -9 "$pid" 2>/dev/null
+        fi
+        rm -f "$MCP_PID_FILE"
+    fi
+}
+
 # 启动后端服务器
 start_backend_server() {
     echo "🚀 启动后端服务器..."
     echo "📡 服务器地址: http://localhost:$PORT"
     echo "📁 静态文件: public/"
     echo "📊 数据文件: data/"
-    echo "📝 按 Ctrl+C 停止服务器"
     echo ""
     
-    # 设置端口环境变量
     export PORT=$PORT
-    
-    # 启动服务器
-    node server.js
+    node server.js &
+    SERVER_PID=$!
+    echo $SERVER_PID > "$SERVER_PID_FILE"
+    echo "✅ 后端服务器已启动 (PID: $SERVER_PID)"
+
+    if ! wait_for_backend_ready; then
+        echo "❌ 后端服务器启动失败"
+        cleanup_tracked_processes
+        return 1
+    fi
+
+    trap cleanup_tracked_processes EXIT INT TERM
+    start_mcp_process foreground
+    local exit_code=$?
+    trap - EXIT INT TERM
+    cleanup_tracked_processes
+    return $exit_code
 }
 
 # 打开浏览器 (跨平台)
@@ -257,8 +422,8 @@ stop_existing_server() {
     echo "🔍 检查现有服务器进程..."
     
     # 检查PID文件
-    if [ -f "server.pid" ]; then
-        local pid=$(cat server.pid)
+    if [ -f "$SERVER_PID_FILE" ]; then
+        local pid=$(cat "$SERVER_PID_FILE")
         if kill -0 "$pid" 2>/dev/null; then
             echo "⚠️  发现现有服务器进程 (PID: $pid)，正在停止..."
             kill "$pid"
@@ -267,10 +432,10 @@ stop_existing_server() {
                 echo "强制停止服务器进程..."
                 kill -9 "$pid"
             fi
-            rm -f server.pid
+            rm -f "$SERVER_PID_FILE"
             echo "✅ 现有服务器已停止"
         else
-            rm -f server.pid
+            rm -f "$SERVER_PID_FILE"
         fi
     fi
     
@@ -293,6 +458,27 @@ stop_existing_server() {
             sleep 2
         fi
     fi
+
+    if [ -f "$MCP_PID_FILE" ]; then
+        local pid=$(cat "$MCP_PID_FILE")
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "⚠️  发现现有MCP进程 (PID: $pid)，正在停止..."
+            kill "$pid" 2>/dev/null
+            sleep 2
+            kill -9 "$pid" 2>/dev/null
+        fi
+        rm -f "$MCP_PID_FILE"
+    fi
+
+    if command -v pgrep &> /dev/null; then
+        local mcp_pids=$(pgrep -f "python3.*mcp-server.py")
+        if [ ! -z "$mcp_pids" ]; then
+            echo "⚠️  发现相关MCP进程，正在停止..."
+            echo "$mcp_pids" | xargs kill 2>/dev/null
+            sleep 2
+            echo "$mcp_pids" | xargs kill -9 2>/dev/null
+        fi
+    fi
 }
 
 # 开发模式启动
@@ -301,25 +487,32 @@ start_dev_mode() {
     echo "📝 文件变化时需要手动重启服务器"
     echo ""
     
-    # 启动服务器并在后台运行
+    export PORT=$PORT
     node server.js &
     SERVER_PID=$!
-    
-    # 等待服务器启动
-    sleep 2
-    
-    # 打开浏览器
+    echo $SERVER_PID > "$SERVER_PID_FILE"
+    echo "✅ 后端服务器已启动 (PID: $SERVER_PID)"
+
+    if ! wait_for_backend_ready; then
+        echo "❌ 后端服务器启动失败"
+        cleanup_tracked_processes
+        return 1
+    fi
+
+    if ! start_mcp_process background console; then
+        cleanup_tracked_processes
+        return 1
+    fi
+
     open_browser &
-    
-    # 等待用户输入
-    echo "🎯 服务器正在运行 (PID: $SERVER_PID)"
+
+    trap cleanup_tracked_processes EXIT INT TERM
+    echo "🎯 开发模式运行中 (Node PID: $SERVER_PID, MCP PID: $(cat "$MCP_PID_FILE" 2>/dev/null))"
     echo "📝 按 Enter 键停止服务器..."
     read
-    
-    # 停止服务器
-    echo "🛑 正在停止服务器..."
-    kill $SERVER_PID 2>/dev/null
-    echo "✅ 服务器已停止"
+    cleanup_tracked_processes
+    trap - EXIT INT TERM
+    echo "✅ 开发模式已停止"
 }
 
 # 健康检查
@@ -375,10 +568,10 @@ main() {
     # 显示启动选项
     echo ""
     echo "请选择启动方式:"
-    echo "1) 生产模式 (推荐) - 启动后端服务器"
-    echo "2) 开发模式 - 启动服务器并自动打开浏览器"
-    echo "3) 后台模式 - 服务器在后台运行"
-    echo "4) 调试模式 - 启动服务器并显示详细日志"
+    echo "1) 生产模式 (推荐) - 启动后端服务器与MCP服务器"
+    echo "2) 开发模式 - 启动服务器与MCP服务器并自动打开浏览器"
+    echo "3) 后台模式 - 服务器与MCP服务器在后台运行"
+    echo "4) 调试模式 - 启动服务器与MCP服务器并显示详细日志"
     echo "5) 停止服务器 - 停止所有相关进程"
     echo ""
     
@@ -426,13 +619,10 @@ start_background_mode() {
     SERVER_PID=$!
     
     # 保存PID
-    echo $SERVER_PID > server.pid
+    echo $SERVER_PID > "$SERVER_PID_FILE"
     
     # 等待服务器启动
-    sleep 3
-    
-    # 检查服务器是否成功启动
-    if kill -0 $SERVER_PID 2>/dev/null; then
+    if wait_for_backend_ready 20 1 && kill -0 $SERVER_PID 2>/dev/null; then
         echo "✅ 服务器已在后台启动 (PID: $SERVER_PID)"
         echo "🌐 访问地址: http://localhost:$PORT"
         echo "📋 日志文件: server.log"
@@ -443,8 +633,18 @@ start_background_mode() {
         open_browser &
         
         echo "💡 提示: 使用 'tail -f server.log' 查看实时日志"
+
+        if start_mcp_process background; then
+            echo "🤖 MCP服务器后台运行中 (PID: $(cat "$MCP_PID_FILE"))"
+            echo "📄 MCP日志: $MCP_LOG_FILE"
+        else
+            echo "❌ MCP服务器启动失败"
+            cleanup_tracked_processes
+            exit 1
+        fi
     else
         echo "❌ 服务器启动失败，请检查日志文件: server.log"
+        cleanup_tracked_processes
         exit 1
     fi
 }
@@ -454,7 +654,6 @@ start_debug_mode() {
     echo "🐛 调试模式启动..."
     echo "📝 将显示详细的服务器日志"
     echo "🌐 访问地址: http://localhost:$PORT"
-    echo "📝 按 Ctrl+C 停止服务器"
     echo ""
     
     # 设置调试环境变量
@@ -462,8 +661,23 @@ start_debug_mode() {
     export NODE_ENV=development
     export PORT=$PORT
     
-    # 启动服务器
-    node server.js
+    node server.js &
+    SERVER_PID=$!
+    echo $SERVER_PID > "$SERVER_PID_FILE"
+    echo "✅ 后端服务器已启动 (PID: $SERVER_PID)"
+
+    if ! wait_for_backend_ready; then
+        echo "❌ 后端服务器启动失败"
+        cleanup_tracked_processes
+        return 1
+    fi
+
+    trap cleanup_tracked_processes EXIT INT TERM
+    start_mcp_process foreground
+    local exit_code=$?
+    trap - EXIT INT TERM
+    cleanup_tracked_processes
+    return $exit_code
 }
 
 # 停止所有服务器
@@ -471,8 +685,8 @@ stop_all_servers() {
     echo "🛑 停止所有词汇学习系统服务器..."
     
     # 停止PID文件中的进程
-    if [ -f "server.pid" ]; then
-        local pid=$(cat server.pid)
+    if [ -f "$SERVER_PID_FILE" ]; then
+        local pid=$(cat "$SERVER_PID_FILE")
         if kill -0 "$pid" 2>/dev/null; then
             echo "停止服务器进程 (PID: $pid)..."
             kill "$pid"
@@ -481,9 +695,22 @@ stop_all_servers() {
                 kill -9 "$pid"
             fi
         fi
-        rm -f server.pid
+        rm -f "$SERVER_PID_FILE"
     fi
     
+    if [ -f "$MCP_PID_FILE" ]; then
+        local pid=$(cat "$MCP_PID_FILE")
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "停止MCP进程 (PID: $pid)..."
+            kill "$pid"
+            sleep 2
+            if kill -0 "$pid" 2>/dev/null; then
+                kill -9 "$pid"
+            fi
+        fi
+        rm -f "$MCP_PID_FILE"
+    fi
+
     # 停止所有相关Node.js进程
     if command -v pgrep &> /dev/null; then
         local pids=$(pgrep -f "node.*server.js")
@@ -495,11 +722,27 @@ stop_all_servers() {
             echo "$pids" | xargs kill -9 2>/dev/null
         fi
     fi
+
+    # 停止所有相关MCP进程
+    if command -v pgrep &> /dev/null; then
+        local mcp_pids=$(pgrep -f "python3.*mcp-server.py")
+        if [ ! -z "$mcp_pids" ]; then
+            echo "停止相关MCP进程: $mcp_pids"
+            echo "$mcp_pids" | xargs kill 2>/dev/null
+            sleep 2
+            echo "$mcp_pids" | xargs kill -9 2>/dev/null
+        fi
+    fi
     
     # 清理日志文件
     if [ -f "server.log" ]; then
         echo "清理日志文件..."
         rm -f server.log
+    fi
+    
+    if [ -f "$MCP_LOG_FILE" ]; then
+        echo "清理MCP日志..."
+        rm -f "$MCP_LOG_FILE"
     fi
     
     echo "✅ 所有服务器进程已停止"

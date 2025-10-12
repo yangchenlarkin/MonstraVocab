@@ -1,6 +1,6 @@
 # Vocabulary Learning MCP Server
 
-This MCP (Model Context Protocol) server allows you to interact with your vocabulary learning system from any coding environment that supports MCP, such as Cursor, Claude Desktop, or Kiro.
+This MCP (Model Context Protocol) server allows you to interact with your vocabulary learning system from any coding environment that supports MCP, such as Cursor, Claude Desktop, Codex, or Kiro.
 
 ## Features
 
@@ -52,6 +52,19 @@ Add this to your Claude Desktop MCP configuration:
 
 #### For Cursor
 Configure in your Cursor MCP settings with the same configuration.
+
+#### For Codex
+Add this to your `~/.codex/config.toml` file:
+
+```toml
+[mcp_servers.vocabulary-learning]
+command = "python3"
+args = ["/path/to/your/vocabulary-project/mcp-server.py"]
+
+[mcp_servers.vocabulary-learning.env]
+VOCABULARY_API_BASE = "http://localhost:8964/api"
+CSV_FILE_PATH = "/path/to/your/vocabulary-project/data/wordlist.csv"
+```
 
 ### 3. Start Your Vocabulary Server
 
