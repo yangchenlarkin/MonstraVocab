@@ -166,36 +166,12 @@ router.get('/stats', async (req, res) => {
  */
 router.delete('/:word', async (req, res) => {
     try {
-        const { word } = req.params;
+        const wordParam = req.params.word || '';
+        const word = decodeURIComponent(wordParam);
         
         console.log('收到删除词汇请求:', word);
         
-        // 读取现有数据
-        const content = await csvManager.readCSV('wordlist.csv');
-        const data = csvManager.parseCSV(content);
-        
-        // 查找并删除词汇
-        let found = false;
-        const filteredData = data.filter((row, index) => {
-            if (index === 0) return true; // 保留表头
-            if (row[0] && row[0].toLowerCase() === word.toLowerCase()) {
-                found = true;
-                return false;
-            }
-            return true;
-        });
-        
-        if (!found) {
-            return res.status(404).json({
-                success: false,
-                error: 'Not Found',
-                message: '词汇不存在'
-            });
-        }
-        
-        // 写回文件
-        const newContent = csvManager.arrayToCSV(filteredData);
-        await csvManager.writeCSV('wordlist.csv', newContent);
+        await csvManager.deleteWord(word);
         
         console.log(`成功删除词汇: ${word}`);
         
@@ -207,11 +183,86 @@ router.delete('/:word', async (req, res) => {
         
     } catch (error) {
         console.error('删除词汇失败:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Internal Server Error',
-            message: '删除词汇失败: ' + error.message
+        
+        if (error.message.includes('不存在')) {
+            res.status(404).json({
+                success: false,
+                error: 'Not Found',
+                message: error.message
+            });
+        } else {
+            res.status(500).json({
+                success: false,
+                error: 'Internal Server Error',
+                message: '删除词汇失败: ' + error.message
+            });
+        }
+    }
+});
+
+/**
+ * PUT /api/words/:word - 更新指定词汇
+ */
+router.put('/:word', async (req, res) => {
+    try {
+        const wordParam = req.params.word || '';
+        const originalWord = decodeURIComponent(wordParam);
+        const { word, chinese, phonetic } = req.body || {};
+
+        console.log('收到更新词汇请求:', {
+            originalWord,
+            updates: { word, chinese, phonetic }
         });
+
+        if (!originalWord) {
+            return res.status(400).json({
+                success: false,
+                error: 'Bad Request',
+                message: '请提供要更新的词汇'
+            });
+        }
+
+        const updatedWord = await csvManager.updateWord(originalWord, {
+            word,
+            chinese,
+            phonetic
+        });
+
+        console.log(`成功更新词汇: ${originalWord} -> ${JSON.stringify(updatedWord)}`);
+
+        res.json({
+            success: true,
+            message: '词汇更新成功',
+            data: updatedWord
+        });
+    } catch (error) {
+        console.error('更新词汇失败:', error);
+
+        if (error.message.includes('不存在')) {
+            res.status(404).json({
+                success: false,
+                error: 'Not Found',
+                message: error.message
+            });
+        } else if (error.message.includes('已存在')) {
+            res.status(409).json({
+                success: false,
+                error: 'Conflict',
+                message: error.message
+            });
+        } else if (error.message.includes('不能为空')) {
+            res.status(400).json({
+                success: false,
+                error: 'Bad Request',
+                message: error.message
+            });
+        } else {
+            res.status(500).json({
+                success: false,
+                error: 'Internal Server Error',
+                message: '更新词汇失败: ' + error.message
+            });
+        }
     }
 });
 

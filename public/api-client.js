@@ -102,6 +102,23 @@ class APIClient {
     }
 
     /**
+     * 更新现有词汇
+     * @param {string} originalWord - 原始英文单词
+     * @param {Object} updates - 更新后的词汇数据
+     * @param {string} [updates.word] - 新的英文单词
+     * @param {string} [updates.chinese] - 新的中文释义
+     * @param {string} [updates.phonetic] - 新的音标
+     * @returns {Promise<Object>} 更新后的词汇数据
+     */
+    async updateWord(originalWord, updates) {
+        const response = await this.request(`/words/${encodeURIComponent(originalWord)}`, {
+            method: 'PUT',
+            body: updates
+        });
+        return response.data;
+    }
+
+    /**
      * 删除词汇
      * @param {string} word - 要删除的单词
      * @returns {Promise<Object>} 删除结果

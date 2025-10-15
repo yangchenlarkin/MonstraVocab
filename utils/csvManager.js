@@ -441,6 +441,136 @@ class CSVManager {
     }
 
     /**
+     * 更新指定单词的内容
+     * @param {string} originalWord - 原始单词
+     * @param {Object} updates - 更新后的内容
+     * @param {string} [updates.word] - 新的英文单词
+     * @param {string} [updates.chinese] - 新的中文释义
+     * @param {string} [updates.phonetic] - 新的音标
+     * @returns {Promise<Object>} 更新后的词汇数据
+     */
+    async updateWord(originalWord, updates = {}) {
+        if (!originalWord || typeof originalWord !== 'string') {
+            throw new Error('原始单词不能为空');
+        }
+
+        const content = await this.readCSV('wordlist.csv');
+        const data = this.parseCSV(content);
+
+        if (!data || data.length === 0) {
+            throw new Error('词汇数据为空');
+        }
+
+        const targetWord = originalWord.trim();
+        const lowerTargetWord = targetWord.toLowerCase();
+
+        let targetIndex = -1;
+        let currentWord = '';
+        let currentChinese = '';
+        let currentPhonetic = '';
+
+        for (let i = 1; i < data.length; i++) {
+            const rowWord = (data[i][0] || '').toLowerCase();
+            if (rowWord === lowerTargetWord) {
+                targetIndex = i;
+                currentWord = data[i][0] || '';
+                currentChinese = data[i][1] || '';
+                currentPhonetic = data[i][2] || '';
+                break;
+            }
+        }
+
+        if (targetIndex === -1) {
+            throw new Error('词汇不存在');
+        }
+
+        const newWord = (typeof updates.word === 'string' ? updates.word : currentWord).trim();
+        const newChinese = (typeof updates.chinese === 'string' ? updates.chinese : currentChinese).trim();
+        const newPhonetic = (typeof updates.phonetic === 'string' ? updates.phonetic : currentPhonetic).trim();
+
+        if (!newWord) {
+            throw new Error('更新后的单词不能为空');
+        }
+
+        if (!newChinese) {
+            throw new Error('中文释义不能为空');
+        }
+
+        const lowerNewWord = newWord.toLowerCase();
+
+        for (let i = 1; i < data.length; i++) {
+            if (i === targetIndex) continue;
+            const rowWord = (data[i][0] || '').toLowerCase();
+            if (rowWord === lowerNewWord) {
+                throw new Error('该词汇已存在');
+            }
+        }
+
+        data[targetIndex] = [
+            newWord,
+            newChinese,
+            newPhonetic
+        ];
+
+        const updatedContent = this.arrayToCSV(data);
+        await this.writeCSV('wordlist.csv', updatedContent);
+
+        return {
+            word: newWord,
+            chinese: newChinese,
+            phonetic: newPhonetic
+        };
+    }
+
+    /**
+     * 删除指定单词
+     * @param {string} word - 要删除的单词
+     * @returns {Promise<boolean>} 是否删除成功
+     */
+    async deleteWord(word) {
+        if (!word || typeof word !== 'string') {
+            throw new Error('单词不能为空');
+        }
+
+        const targetWord = word.trim();
+        const lowerTarget = targetWord.toLowerCase();
+
+        const content = await this.readCSV('wordlist.csv');
+        const data = this.parseCSV(content);
+
+        if (!data || data.length === 0) {
+            throw new Error('词汇数据为空');
+        }
+
+        const filteredData = [];
+        let found = false;
+
+        for (let i = 0; i < data.length; i++) {
+            if (i === 0) {
+                filteredData.push(data[i]);
+                continue;
+            }
+
+            const rowWord = (data[i][0] || '').toLowerCase();
+            if (rowWord === lowerTarget) {
+                found = true;
+                continue;
+            }
+
+            filteredData.push(data[i]);
+        }
+
+        if (!found) {
+            throw new Error('词汇不存在');
+        }
+
+        const updatedContent = this.arrayToCSV(filteredData);
+        await this.writeCSV('wordlist.csv', updatedContent);
+
+        return true;
+    }
+
+    /**
      * 获取CSV文件的行数（不包括表头）
      * @param {string} filename - 文件名
      * @returns {Promise<number>} 数据行数

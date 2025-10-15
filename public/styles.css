@@ -807,12 +807,20 @@ textarea.form-input {
     box-shadow: var(--shadow-light);
     transition: var(--transition);
     border-left: 4px solid transparent;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
 }
 
 .word-item:hover {
     box-shadow: var(--shadow-medium);
     transform: translateX(5px);
     border-left-color: var(--primary-color);
+}
+
+.word-item.editing {
+    border-left-color: var(--warning-color);
+    background: linear-gradient(120deg, rgba(255, 243, 205, 0.6), rgba(255, 255, 255, 0.9));
 }
 
 .word-info {
@@ -836,6 +844,84 @@ textarea.form-input {
     font-size: 12px;
     color: var(--text-muted);
     margin-top: 8px;
+}
+
+.word-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.word-action-btn {
+    background: rgba(102, 126, 234, 0.1);
+    border: none;
+    color: var(--primary-color);
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.word-action-btn:hover {
+    background: rgba(102, 126, 234, 0.2);
+    transform: translateX(2px);
+}
+
+.word-action-btn.danger {
+    color: #dc3545;
+    background: rgba(220, 53, 69, 0.1);
+}
+
+.word-action-btn.danger:hover {
+    background: rgba(220, 53, 69, 0.2);
+}
+
+.edit-word-panel {
+    background: white;
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-light);
+    padding: 20px;
+    margin: 20px 0;
+    animation: slideDown 0.3s ease;
+    position: relative;
+}
+
+.edit-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.edit-panel-header h3 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--text-color);
+}
+
+.panel-close {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: var(--transition);
+}
+
+.panel-close:hover {
+    color: var(--primary-color);
+}
+
+.edit-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+.hidden {
+    display: none !important;
 }
 
 /* ==================== 统计页面样式 ==================== */

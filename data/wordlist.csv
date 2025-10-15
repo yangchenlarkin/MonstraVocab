@@ -42,3 +42,20 @@ under the hood,底层原理/内部实现,/ˈʌndər ðə hʊd/
 protocol,协议,
 adopt protocol,采用协议,
 conform to a protocol,符合协议,
+instance method,实例方法,/ˈɪnstəns ˈmeθəd/
+type method,类型方法,/taɪp ˈmeθəd/
+hierarchies,层次结构；等级制度,/ˈhaɪərɑːrkiz/
+generic,泛型,/dʒəˈnerɪk/
+opaque,不透明的；难懂的；模糊的,/oʊˈpeɪk/
+data races,数据竞争；数据竞态,/ˈdeɪtə ˈreɪsɪz/
+implicit,隐式的,/ɪmˈplɪsɪt/
+explicit,显式的,/ɪkˈsplɪsɪt/
+polymorphism,多态性,/ˌpɒlɪˈmɔːfɪzəm/
+Encapsulation,封装,/ɪnˌkæpsjʊˈleɪʃən/
+left square bracket ([),左中括号,/left skwer ˈbrækɪt/
+right square bracket (]),右中括号,/raɪt skwer ˈbrækɪt/
+left parenthesis ((),左小括号,/left pəˈrenθəsɪs/
+right parenthesis ()),右小括号,/raɪt pəˈrenθəsɪs/
+left curly brace ({),左大括号,/left ˈkɜːrli breɪs/
+right curly brace (}),右大括号,/raɪt ˈkɜːrli breɪs/
+period (.),句号,/ˈpɪərɪəd/

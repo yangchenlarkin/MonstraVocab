@@ -31,38 +31,66 @@
 ./start.sh --help # 显示帮助
 ```
 
-### 方法2：手动启动HTTP服务器
-#### 使用Python（推荐）
+### 手动启动
+如果需要手动启动，可以使用以下命令：
 ```bash
-# Python 3
-python3 -m http.server 8000
+# 安装依赖
+npm install
 
-# Python 2
-python -m SimpleHTTPServer 8000
+# 启动服务器
+npm start
 ```
 
-#### 使用Node.js
-```bash
-# 安装http-server
-npm install -g http-server
+然后在浏览器中访问 `http://localhost:8964`
 
-# 运行服务器
-http-server -p 8000
+### MCP服务器设置
+
+#### 快速设置
+```bash
+# 安装MCP服务器依赖
+./setup-mcp.sh
+
+# 测试MCP服务器
+python3 test-mcp.py
 ```
 
-然后在浏览器中访问 `http://localhost:8000`
+#### 配置MCP客户端
 
-### 方法3：直接打开（功能受限）
-直接在浏览器中打开 `index.html` 文件。应用会使用内置的示例数据。
+**Kiro/Cursor/Claude Desktop**
+将以下配置添加到你的MCP设置中：
+```json
+{
+  "mcpServers": {
+    "vocabulary-learning": {
+      "command": "python3",
+      "args": ["/path/to/your/project/mcp-server.py"],
+      "env": {
+        "VOCABULARY_API_BASE": "http://localhost:8964/api",
+        "CSV_FILE_PATH": "/path/to/your/project/data/wordlist.csv"
+      }
+    }
+  }
+}
+```
 
-## 📁 文件说明
+**Codex**
+在 `~/.codex/config.toml` 文件中添加以下配置：
+```toml
+[mcp_servers.vocabulary-learning]
+command = "python3"
+args = ["/path/to/your/project/mcp-server.py"]
 
-- `index.html` - 主页面
-- `styles.css` - 样式文件
-- `app.js` - JavaScript逻辑
-- `wordlist.csv` - 词汇数据文件
-- `e2c_record.csv` - 英译中学习记录
-- `c2e_record.csv` - 中译英学习记录
+[mcp_servers.vocabulary-learning.env]
+VOCABULARY_API_BASE = "http://localhost:8964/api"
+CSV_FILE_PATH = "/path/to/your/project/data/wordlist.csv"
+```
+
+#### 使用示例
+在支持MCP的编程环境中，你可以使用自然语言：
+- "添加单词 algorithm，中文意思是算法，音标是 /ˈælɡərɪðəm/"
+- "检查单词 function 是否已存在"
+- "显示我的词汇统计信息"
+- "搜索包含 data 的单词"
 
 ## ✨ 功能特性
 
@@ -75,12 +103,12 @@ http-server -p 8000
 - ✅ 响应式设计
 - ✅ 完整的后端API支持
 
-### 新增功能
-- 🆕 **MCP服务器集成** - 在编程环境中无缝添加词汇
-- 🆕 **跨平台启动脚本** - 支持macOS、Linux、Windows
-- 🆕 **高级进程管理** - 智能端口检测和进程清理
-- 🆕 **健康检查** - 系统资源监控
-- 🆕 **多种启动模式** - 生产、开发、后台、调试模式
+### 高级功能
+- 🔧 **MCP服务器集成** - 在编程环境中无缝添加词汇
+- 🖥️ **跨平台支持** - 支持macOS、Linux、Windows
+- ⚙️ **智能进程管理** - 自动端口检测和进程管理
+- � **系统健康检查*-* - 资源监控和状态检测
+- 🚀 **多种启动模式** - 生产、开发、后台、调试模式
 
 ## 🎯 使用说明
 
@@ -108,63 +136,20 @@ http-server -p 8000
 - **自然语言接口** - 在编程时轻松添加词汇
 - **双重存储** - API优先，CSV备用
 
-## 📝 注意事项
+## 🎯 为什么选择 MonstraVocab？
 
-- 直接打开HTML文件时，由于浏览器安全限制，无法读取本地CSV文件
-- 建议通过HTTP服务器运行以获得完整功能
-- 数据保存时会触发文件下载，需要手动替换原文件
-## 🤖 M
-CP服务器设置
+MonstraVocab 专为程序员设计，解决了技术英语学习中的痛点：
+- 📖 **边编程边学习**: 遇到新术语时无需切换应用，直接添加到词汇库
+- 🧠 **智能记忆算法**: 根据掌握程度智能安排复习
+- 🔊 **标准发音**: 每个词汇都配有国际音标
+- 📊 **进度可视化**: 清晰了解学习进展和薄弱环节
 
-### 快速设置
-```bash
-# 安装MCP服务器依赖
-./setup-mcp.sh
+## 📝 使用建议
 
-# 测试MCP服务器
-python3 test-mcp.py
-```
+- 推荐通过启动脚本运行以获得完整功能体验
+- 配置MCP服务器后可在编程时无缝添加词汇
+- 定期查看学习统计了解掌握情况
 
-### 配置MCP客户端
-
-#### Kiro
-MCP配置已自动创建在 `.kiro/settings/mcp.json`
-
-#### Cursor/Claude Desktop
-将以下配置添加到你的MCP设置中：
-```json
-{
-  "mcpServers": {
-    "vocabulary-learning": {
-      "command": "python3",
-      "args": ["/path/to/your/project/mcp-server.py"],
-      "env": {
-        "VOCABULARY_API_BASE": "http://localhost:8964/api",
-        "CSV_FILE_PATH": "/path/to/your/project/data/wordlist.csv"
-      }
-    }
-  }
-}
-```
-
-#### Codex
-在 `~/.codex/config.toml` 文件中添加以下配置：
-```toml
-[mcp_servers.vocabulary-learning]
-command = "python3"
-args = ["/path/to/your/project/mcp-server.py"]
-
-[mcp_servers.vocabulary-learning.env]
-VOCABULARY_API_BASE = "http://localhost:8964/api"
-CSV_FILE_PATH = "/path/to/your/project/data/wordlist.csv"
-```
-
-### 使用示例
-在支持MCP的编程环境中，你可以使用自然语言：
-- "添加单词 algorithm，中文意思是算法，音标是 /ˈælɡərɪðəm/"
-- "检查单词 function 是否已存在"
-- "显示我的词汇统计信息"
-- "搜索包含 data 的单词"
 
 ## 🛠️ 开发说明
 
@@ -217,5 +202,5 @@ pip3 install --user -r requirements-mcp.txt
 python3 test-mcp.py
 ```
 
-#### 统计显示异常
-已修复统计页面重复显示问题，如仍有问题请刷新页面。
+#### 数据同步
+确保前端和后端数据同步，如有显示问题请刷新页面。

@@ -100,6 +100,31 @@
                         <input type="text" id="searchInput" placeholder="🔍 搜索词汇..." oninput="filterWordList()">
                     </div>
 
+                    <!-- 编辑词汇面板 -->
+                    <div class="edit-word-panel hidden" id="editWordPanel">
+                        <div class="edit-panel-header">
+                            <h3 id="editWordTitle">编辑词汇</h3>
+                            <button type="button" class="panel-close" onclick="cancelEditWord()" aria-label="关闭编辑面板">×</button>
+                        </div>
+                        <div class="message" id="editMessage"></div>
+                        <div class="form-group">
+                            <label class="form-label" for="editWordInput">英文单词/词组 *</label>
+                            <input type="text" class="form-input" id="editWordInput" placeholder="例如: algorithm">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="editChineseInput">中文释义 *</label>
+                            <textarea class="form-input" id="editChineseInput" placeholder="例如: 算法"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="editPhoneticInput">音标</label>
+                            <input type="text" class="form-input" id="editPhoneticInput" placeholder="例如: /ˈælɡərɪðəm/">
+                        </div>
+                        <div class="edit-actions">
+                            <button type="button" class="btn btn-primary" onclick="saveEditedWord()">保存修改</button>
+                            <button type="button" class="btn btn-secondary" onclick="cancelEditWord()">取消</button>
+                        </div>
+                    </div>
+
                     <!-- 词汇列表 -->
                     <div class="word-list" id="wordListContainer">
                         <div class="empty-state">

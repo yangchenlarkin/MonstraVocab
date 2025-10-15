@@ -17,7 +17,10 @@ import json
 import sys
 import os
 import csv
-import requests
+import re
+import urllib.request
+import urllib.error
+import urllib.parse
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from mcp.server import Server
@@ -36,13 +39,67 @@ def get_api_url(endpoint: str) -> str:
     """Get full API URL for an endpoint"""
     return f"{VOCABULARY_API_BASE}/{endpoint.lstrip('/')}"
 
+def api_request(method: str, endpoint: str, payload: Optional[Dict[str, Any]] = None, timeout: int = 10):
+    """Perform an HTTP request to the vocabulary API using standard library"""
+    data_bytes = None
+    headers = {"Accept": "application/json"}
+    if payload is not None:
+        data_bytes = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    
+    request = urllib.request.Request(
+        get_api_url(endpoint),
+        data=data_bytes,
+        headers=headers,
+        method=method.upper(),
+    )
+    
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = getattr(response, "status", None) or response.getcode()
+            body = response.read()
+            content = body.decode("utf-8") if body else ""
+            try:
+                json_payload = json.loads(content) if content else None
+            except json.JSONDecodeError:
+                json_payload = None
+            return status, json_payload
+    except urllib.error.HTTPError as http_error:
+        status = http_error.code
+        try:
+            body = http_error.read()
+            content = body.decode("utf-8") if body else ""
+            json_payload = json.loads(content) if content else None
+        except Exception:
+            json_payload = None
+        return status, json_payload
+    except urllib.error.URLError as url_error:
+        raise ConnectionError(str(url_error)) from url_error
+
 def check_server_health() -> bool:
     """Check if the vocabulary learning server is running"""
     try:
-        response = requests.get(get_api_url("/words"), timeout=5)
-        return response.status_code == 200
+        status, payload = api_request("GET", "/words", timeout=5)
+        if status != 200:
+            return False
+        if isinstance(payload, dict):
+            success = payload.get("success")
+            data = payload.get("data")
+            return (success is True) and isinstance(data, list)
+        return isinstance(payload, list)
     except:
         return False
+
+def extract_words(payload: Any) -> List[Dict[str, Any]]:
+    """Normalize words payload from API or CSV fallback"""
+    if isinstance(payload, list):
+        return [word for word in payload if isinstance(word, dict)]
+    if isinstance(payload, dict):
+        for key in ("data", "words"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return [word for word in value if isinstance(word, dict)]
+    return []
 
 def read_csv_words() -> List[Dict[str, str]]:
     """Read words directly from CSV file as fallback"""
@@ -84,6 +141,106 @@ def write_csv_word(word: str, chinese: str, phonetic: str = "") -> bool:
         print(f"Error writing to CSV: {e}", file=sys.stderr)
         return False
 
+WORD_PATTERN = re.compile(r"^[A-Za-z][A-Za-z\s\-']*(\s*\([^\)]+\))?$")
+
+def validate_word_fields(word: str, chinese: str, phonetic: str) -> Optional[str]:
+    """Validate MCP word constraints"""
+    if not word or not isinstance(word, str) or not word.strip():
+        return "English word is required"
+    if not WORD_PATTERN.fullmatch(word.strip()):
+        return "English word must contain letters (with optional spaces, hyphens, apostrophes, or a parenthesized symbol)"
+    if not chinese or not isinstance(chinese, str) or not chinese.strip():
+        return "Chinese translation is required"
+    if phonetic is None or not str(phonetic).strip():
+        return "Phonetic transcription is required"
+    return None
+
+def update_csv_word(original_word: str, *, word: Optional[str] = None, chinese: Optional[str] = None, phonetic: Optional[str] = None) -> Dict[str, str]:
+    """Update a word in the CSV fallback store"""
+    if not os.path.exists(CSV_FILE_PATH):
+        raise FileNotFoundError("词汇不存在")
+
+    try:
+        updated = None
+        with open(CSV_FILE_PATH, 'r', encoding='utf-8', newline='') as file:
+            reader = csv.DictReader(file)
+            rows = list(reader)
+
+        if not rows:
+            raise FileNotFoundError("词汇不存在")
+
+        target_index = None
+        for idx, row in enumerate(rows):
+            if row.get('word', '').lower() == original_word.lower():
+                target_index = idx
+                break
+
+        if target_index is None:
+            raise FileNotFoundError("词汇不存在")
+
+        current_row = rows[target_index]
+        new_word = (word if word is not None else current_row.get('word', '')).strip()
+        new_chinese = (chinese if chinese is not None else current_row.get('chinese', '')).strip()
+        new_phonetic = (phonetic if phonetic is not None else current_row.get('phonetic', '')).strip()
+
+        if not new_word:
+            raise ValueError("更新后的单词不能为空")
+        if not new_chinese:
+            raise ValueError("中文释义不能为空")
+
+        for idx, row in enumerate(rows):
+            if idx == target_index:
+                continue
+            if row.get('word', '').lower() == new_word.lower():
+                raise ValueError("该词汇已存在")
+
+        updated = {
+            'word': new_word,
+            'chinese': new_chinese,
+            'phonetic': new_phonetic
+        }
+        rows[target_index] = updated
+
+        with open(CSV_FILE_PATH, 'w', encoding='utf-8', newline='') as file:
+            writer = csv.DictWriter(file, fieldnames=['word', 'chinese', 'phonetic'])
+            writer.writeheader()
+            writer.writerows(rows)
+
+        return updated
+    except FileNotFoundError:
+        raise
+    except ValueError:
+        raise
+    except Exception as e:
+        print(f"Error updating CSV word: {e}", file=sys.stderr)
+        raise RuntimeError("更新词汇失败") from e
+
+def delete_csv_word(word: str) -> bool:
+    """Delete a word from the CSV fallback store"""
+    if not os.path.exists(CSV_FILE_PATH):
+        return False
+
+    try:
+        with open(CSV_FILE_PATH, 'r', encoding='utf-8', newline='') as file:
+            reader = csv.DictReader(file)
+            rows = list(reader)
+
+        initial_len = len(rows)
+        rows = [row for row in rows if row.get('word', '').lower() != word.lower()]
+
+        if len(rows) == initial_len:
+            return False
+
+        with open(CSV_FILE_PATH, 'w', encoding='utf-8', newline='') as file:
+            writer = csv.DictWriter(file, fieldnames=['word', 'chinese', 'phonetic'])
+            writer.writeheader()
+            writer.writerows(rows)
+
+        return True
+    except Exception as e:
+        print(f"Error deleting CSV word: {e}", file=sys.stderr)
+        raise RuntimeError("删除词汇失败") from e
+
 @server.list_tools()
 async def handle_list_tools() -> List[types.Tool]:
     """List available tools"""
@@ -109,6 +266,46 @@ async def handle_list_tools() -> List[types.Tool]:
                     }
                 },
                 "required": ["word", "chinese"]
+            }
+        ),
+        types.Tool(
+            name="update_vocabulary_word",
+            description="Update an existing word in the vocabulary learning system",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "original_word": {
+                        "type": "string",
+                        "description": "The existing word to update"
+                    },
+                    "word": {
+                        "type": "string",
+                        "description": "New English word (optional)"
+                    },
+                    "chinese": {
+                        "type": "string",
+                        "description": "New Chinese meaning (optional)"
+                    },
+                    "phonetic": {
+                        "type": "string",
+                        "description": "New phonetic transcription (optional)"
+                    }
+                },
+                "required": ["original_word"]
+            }
+        ),
+        types.Tool(
+            name="delete_vocabulary_word",
+            description="Delete a word from the vocabulary learning system",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "word": {
+                        "type": "string",
+                        "description": "The word to delete"
+                    }
+                },
+                "required": ["word"]
             }
         ),
         types.Tool(
@@ -170,15 +367,20 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
     """Handle tool calls"""
     
     if name == "add_vocabulary_word":
-        word = arguments.get("word", "").strip()
-        chinese = arguments.get("chinese", "").strip()
-        phonetic = arguments.get("phonetic", "").strip()
-        
-        if not word or not chinese:
+        word = arguments.get("word", "")
+        chinese = arguments.get("chinese", "")
+        phonetic = arguments.get("phonetic", "")
+
+        validation_error = validate_word_fields(str(word), str(chinese), str(phonetic))
+        if validation_error:
             return [types.TextContent(
                 type="text",
-                text="❌ Error: Both 'word' and 'chinese' are required"
+                text=f"❌ Error: {validation_error}"
             )]
+
+        word = str(word).strip()
+        chinese = str(chinese).strip()
+        phonetic = str(phonetic).strip()
         
         # Try API first, fallback to CSV
         success = False
@@ -186,15 +388,16 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
         
         if check_server_health():
             try:
-                response = requests.post(
-                    get_api_url("/words"),
-                    json={"word": word, "chinese": chinese, "phonetic": phonetic},
-                    timeout=10
+                status, _ = api_request(
+                    "POST",
+                    "/words",
+                    {"word": word, "chinese": chinese, "phonetic": phonetic},
+                    timeout=10,
                 )
-                if response.status_code == 201:
+                if status == 201:
                     success = True
                     method_used = "API"
-                elif response.status_code == 409:
+                elif status == 409:
                     return [types.TextContent(
                         type="text",
                         text=f"⚠️ Word '{word}' already exists in the vocabulary system"
@@ -228,6 +431,180 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
                 text="❌ Failed to add word to vocabulary system"
             )]
     
+    elif name == "update_vocabulary_word":
+        original_word = arguments.get("original_word", "").strip()
+        if not original_word:
+            return [types.TextContent(
+                type="text",
+                text="❌ Error: 'original_word' parameter is required"
+            )]
+
+        required_fields = ("word", "chinese", "phonetic")
+        missing_fields = [field for field in required_fields if field not in arguments]
+        if missing_fields:
+            return [types.TextContent(
+                type="text",
+                text="❌ Error: Update must include word, chinese, and phonetic fields"
+            )]
+
+        updates_payload: Dict[str, Any] = {
+            "word": str(arguments.get("word", "")).strip(),
+            "chinese": str(arguments.get("chinese", "")).strip(),
+            "phonetic": str(arguments.get("phonetic", "")).strip(),
+        }
+
+        validation_error = validate_word_fields(
+            updates_payload["word"],
+            updates_payload["chinese"],
+            updates_payload["phonetic"],
+        )
+        if validation_error:
+            return [types.TextContent(
+                type="text",
+                text=f"❌ Error: {validation_error}"
+            )]
+
+        success = False
+        method_used = ""
+        updated_data: Optional[Dict[str, Any]] = None
+
+        if check_server_health():
+            try:
+                encoded_word = urllib.parse.quote(original_word, safe='')
+                status, payload = api_request(
+                    "PUT",
+                    f"/words/{encoded_word}",
+                    updates_payload,
+                    timeout=10,
+                )
+                if status == 200:
+                    success = True
+                    method_used = "API"
+                    if isinstance(payload, dict):
+                        updated_data = payload.get("data")
+                elif status == 404:
+                    return [types.TextContent(
+                        type="text",
+                        text=f"❌ Word '{original_word}' not found in vocabulary system"
+                    )]
+                elif status == 409:
+                    return [types.TextContent(
+                        type="text",
+                        text=f"⚠️ Word '{updates_payload.get('word', original_word)}' already exists"
+                    )]
+                elif status == 400:
+                    message = ""
+                    if isinstance(payload, dict):
+                        message = payload.get("message") or payload.get("error") or ""
+                    return [types.TextContent(
+                        type="text",
+                        text=f"❌ Invalid update request: {message or 'Check provided fields'}"
+                    )]
+            except Exception as e:
+                print(f"API update failed: {e}", file=sys.stderr)
+
+        if not success:
+            try:
+                updated_data = update_csv_word(original_word, **updates_payload)
+                success = True
+                method_used = "CSV"
+            except FileNotFoundError:
+                return [types.TextContent(
+                    type="text",
+                    text=f"❌ Word '{original_word}' not found in vocabulary system"
+                )]
+            except ValueError as value_error:
+                return [types.TextContent(
+                    type="text",
+                    text=f"❌ Cannot update word: {value_error}"
+                )]
+            except Exception as e:
+                print(f"CSV update failed: {e}", file=sys.stderr)
+
+        if success:
+            if not updated_data:
+                # Fallback to merge existing data
+                existing_words = read_csv_words()
+                updated_data = next(
+                    (w for w in existing_words if w['word'].lower() == updates_payload.get('word', original_word).lower()),
+                    {
+                        'word': updates_payload.get('word', original_word),
+                        'chinese': updates_payload.get('chinese', ''),
+                        'phonetic': updates_payload.get('phonetic', '')
+                    }
+                )
+            phonetic_display = f" [{updated_data.get('phonetic', '')}]" if updated_data.get('phonetic') else ""
+            return [types.TextContent(
+                type="text",
+                text=f"✅ Successfully updated word via {method_used}:\n"
+                     f"📝 {updated_data.get('word', original_word)}{phonetic_display} → {updated_data.get('chinese', '')}"
+            )]
+
+        return [types.TextContent(
+            type="text",
+            text="❌ Failed to update word in vocabulary system"
+        )]
+
+    elif name == "delete_vocabulary_word":
+        word = arguments.get("word", "").strip()
+        
+        if not word:
+            return [types.TextContent(
+                type="text",
+                text="❌ Error: 'word' parameter is required"
+            )]
+
+        success = False
+        method_used = ""
+
+        if check_server_health():
+            try:
+                encoded_word = urllib.parse.quote(word, safe='')
+                status, _ = api_request(
+                    "DELETE",
+                    f"/words/{encoded_word}",
+                    timeout=10,
+                )
+                if status == 200:
+                    success = True
+                    method_used = "API"
+                elif status == 404:
+                    return [types.TextContent(
+                        type="text",
+                        text=f"❌ Word '{word}' not found in vocabulary system"
+                    )]
+            except Exception as e:
+                print(f"API delete failed: {e}", file=sys.stderr)
+
+        if not success:
+            try:
+                deleted = delete_csv_word(word)
+                if deleted:
+                    success = True
+                    method_used = "CSV"
+                else:
+                    return [types.TextContent(
+                        type="text",
+                        text=f"❌ Word '{word}' not found in vocabulary system"
+                    )]
+            except Exception as e:
+                print(f"CSV delete failed: {e}", file=sys.stderr)
+                return [types.TextContent(
+                    type="text",
+                    text=f"❌ Failed to delete word: {e}"
+                )]
+
+        if success:
+            return [types.TextContent(
+                type="text",
+                text=f"🗑️ Successfully deleted '{word}' via {method_used}"
+            )]
+
+        return [types.TextContent(
+            type="text",
+            text="❌ Failed to delete word from vocabulary system"
+        )]
+
     elif name == "check_word_exists":
         word = arguments.get("word", "").strip()
         
@@ -243,9 +620,9 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
         
         if check_server_health():
             try:
-                response = requests.get(get_api_url("/words"), timeout=10)
-                if response.status_code == 200:
-                    words = response.json()
+                status, payload = api_request("GET", "/words", timeout=10)
+                if status == 200:
+                    words = extract_words(payload)
                     word_data = next((w for w in words if w['word'].lower() == word.lower()), None)
                     exists = word_data is not None
             except Exception as e:
@@ -275,9 +652,9 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
         
         if check_server_health():
             try:
-                response = requests.get(get_api_url("/words"), timeout=10)
-                if response.status_code == 200:
-                    words = response.json()
+                status, payload = api_request("GET", "/words", timeout=10)
+                if status == 200:
+                    words = extract_words(payload)
                     stats['total_words'] = len(words)
                     stats['words_with_phonetic'] = len([w for w in words if w.get('phonetic')])
                     stats['source'] = 'API'
@@ -300,16 +677,22 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
         )]
     
     elif name == "list_recent_words":
-        limit = arguments.get("limit", 10)
+        limit_raw = arguments.get("limit", 10)
+        try:
+            limit = int(limit_raw)
+        except (TypeError, ValueError):
+            limit = 10
+        if limit <= 0:
+            limit = 10
         
         # Try API first, fallback to CSV
         words = []
         
         if check_server_health():
             try:
-                response = requests.get(get_api_url("/words"), timeout=10)
-                if response.status_code == 200:
-                    words = response.json()
+                status, payload = api_request("GET", "/words", timeout=10)
+                if status == 200:
+                    words = extract_words(payload)
             except Exception as e:
                 print(f"API call failed: {e}", file=sys.stderr)
         
@@ -319,7 +702,7 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
         
         # Get recent words (last N words)
         recent_words = words[-limit:] if words else []
-        recent_words.reverse()  # Show most recent first
+        recent_words = list(reversed(recent_words))  # Show most recent first
         
         if not recent_words:
             return [types.TextContent(
@@ -351,9 +734,9 @@ async def handle_call_tool(name: str, arguments: Dict[str, Any]) -> List[types.T
         
         if check_server_health():
             try:
-                response = requests.get(get_api_url("/words"), timeout=10)
-                if response.status_code == 200:
-                    words = response.json()
+                status, payload = api_request("GET", "/words", timeout=10)
+                if status == 200:
+                    words = extract_words(payload)
             except Exception as e:
                 print(f"API call failed: {e}", file=sys.stderr)
         

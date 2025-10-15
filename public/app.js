@@ -9,6 +9,9 @@ let currentWordIndex = 0;
 let todayWords = [];
 let showingAnswer = false;
 let isLoading = false;
+let editingWordIndex = null;
+let editingOriginalWord = '';
+let currentSearchTerm = '';
 
 console.log('全局变量初始化完成');
 
@@ -30,7 +33,7 @@ async function loadWordList() {
         console.log('第一个词汇JSON:', JSON.stringify(wordList[0], null, 2));
         console.log('是否有phonetic字段:', 'phonetic' in wordList[0]);
         console.log('phonetic字段值:', wordList[0].phonetic);
-        updateWordListDisplay();
+        refreshWordListDisplay();
         updateStats();
         
     } catch (error) {
@@ -110,7 +113,7 @@ async function addWord() {
         if (phoneticInput) phoneticInput.value = '';
         
         // 更新显示
-        updateWordListDisplay();
+        refreshWordListDisplay();
         updateStats();
         
         showMessage('词汇添加成功！', 'success', 'addMessage');
@@ -374,12 +377,20 @@ function createGlobalMessage() {
 
 /**
  * 更新词汇列表显示
+ * @param {Array} wordsToRender - 可选的词汇数组（用于过滤结果）
  */
-function updateWordListDisplay() {
+function updateWordListDisplay(wordsToRender = wordList) {
     const container = document.getElementById('wordListContainer');
+    const list = Array.isArray(wordsToRender) ? wordsToRender : wordList;
+    const hasSearch = Boolean(currentSearchTerm);
     
-    if (wordList.length === 0) {
-        container.innerHTML = `
+    if (!list || list.length === 0) {
+        container.innerHTML = hasSearch ? `
+            <div class="empty-state">
+                <div class="empty-state-icon">🔍</div>
+                <div class="empty-state-text">未找到匹配的词汇</div>
+            </div>
+        ` : `
             <div class="empty-state">
                 <div class="empty-state-icon">📚</div>
                 <div class="empty-state-text">暂无词汇，请先添加一些词汇</div>
@@ -388,20 +399,73 @@ function updateWordListDisplay() {
         return;
     }
     
-    const html = wordList.map((item, index) => `
-        <div class="word-item" data-index="${index}">
+    const html = list.map((item) => {
+        let index = wordList.indexOf(item);
+        if (index === -1) {
+            index = wordList.findIndex(w => 
+                w.word === item.word && 
+                w.chinese === item.chinese && 
+                w.phonetic === item.phonetic
+            );
+        }
+
+        const isEditing = editingWordIndex !== null && index === editingWordIndex;
+        const highlightTerm = currentSearchTerm;
+        const wordDisplay = highlightTerm ? highlightText(item.word, highlightTerm) : escapeHtml(item.word);
+        const phoneticDisplay = item.phonetic 
+            ? (highlightTerm ? highlightText(item.phonetic, highlightTerm) : escapeHtml(item.phonetic))
+            : '';
+        const chineseDisplay = highlightTerm ? highlightText(item.chinese, highlightTerm) : escapeHtml(item.chinese);
+
+        return `
+        <div class="word-item${isEditing ? ' editing' : ''}" data-index="${index}">
             <div class="word-info">
-                <div class="word-english">${escapeHtml(item.word)}</div>
-                ${item.phonetic ? `<div class="word-phonetic">${escapeHtml(item.phonetic)}</div>` : ''}
-                <div class="word-chinese">${escapeHtml(item.chinese)}</div>
+                <div class="word-english">${wordDisplay}</div>
+                ${item.phonetic ? `<div class="word-phonetic">${phoneticDisplay}</div>` : ''}
+                <div class="word-chinese">${chineseDisplay}</div>
                 <div class="progress-info">
                     <span class="practice-count">练习次数: <span class="total-practice">${getWordPracticeCount(item.word)}</span></span>
                 </div>
             </div>
+            <div class="word-actions">
+                <button class="word-action-btn" onclick="startEditWord(${index})" title="编辑词汇">✏️ 编辑</button>
+                <button class="word-action-btn danger" onclick="confirmDeleteWord(${index})" title="删除词汇">🗑️ 删除</button>
+            </div>
         </div>
-    `).join('');
+        `;
+    }).join('');
     
     container.innerHTML = html;
+}
+
+/**
+ * 根据当前搜索词刷新列表显示
+ */
+function refreshWordListDisplay() {
+    if (currentSearchTerm) {
+        const filtered = getFilteredWords(currentSearchTerm);
+        updateWordListDisplay(filtered);
+    } else {
+        updateWordListDisplay();
+    }
+}
+
+/**
+ * 根据搜索词获取过滤后的词汇
+ * @param {string} searchTerm - 搜索关键字
+ * @returns {Array} 过滤后的词汇数组
+ */
+function getFilteredWords(searchTerm) {
+    const term = (searchTerm || '').toLowerCase().trim();
+    if (!term) {
+        return [...wordList];
+    }
+
+    return wordList.filter(item => 
+        item.word.toLowerCase().includes(term) || 
+        item.chinese.includes(searchTerm) ||
+        (item.phonetic && item.phonetic.toLowerCase().includes(term))
+    );
 }
 
 /**
@@ -420,43 +484,8 @@ function filterWordList() {
     const searchInput = document.getElementById('searchInput');
     const searchTerm = searchInput.value.toLowerCase().trim();
     
-    if (!searchTerm) {
-        updateWordListDisplay();
-        return;
-    }
-    
-    const filteredWords = wordList.filter(item => 
-        item.word.toLowerCase().includes(searchTerm) || 
-        item.chinese.includes(searchTerm) ||
-        (item.phonetic && item.phonetic.toLowerCase().includes(searchTerm))
-    );
-    
-    const container = document.getElementById('wordListContainer');
-    
-    if (filteredWords.length === 0) {
-        container.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-state-icon">🔍</div>
-                <div class="empty-state-text">未找到匹配的词汇</div>
-            </div>
-        `;
-        return;
-    }
-    
-    const html = filteredWords.map((item, index) => `
-        <div class="word-item" data-word="${escapeHtml(item.word)}">
-            <div class="word-info">
-                <div class="word-english">${highlightText(item.word, searchTerm)}</div>
-                ${item.phonetic ? `<div class="word-phonetic">${highlightText(item.phonetic, searchTerm)}</div>` : ''}
-                <div class="word-chinese">${highlightText(item.chinese, searchTerm)}</div>
-                <div class="progress-info">
-                    <span class="practice-count">练习次数: <span class="total-practice">${getWordPracticeCount(item.word)}</span></span>
-                </div>
-            </div>
-        </div>
-    `).join('');
-    
-    container.innerHTML = html;
+    currentSearchTerm = searchTerm;
+    refreshWordListDisplay();
 }
 
 /**
@@ -479,6 +508,177 @@ function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+}
+
+/**
+ * 开始编辑指定索引的词汇
+ * @param {number} index - 词汇在列表中的索引
+ */
+function startEditWord(index) {
+    if (typeof index !== 'number' || index < 0 || index >= wordList.length) {
+        console.warn('无效的编辑索引:', index);
+        return;
+    }
+
+    editingWordIndex = index;
+    editingOriginalWord = wordList[index].word;
+
+    const panel = document.getElementById('editWordPanel');
+    const title = document.getElementById('editWordTitle');
+    const wordInput = document.getElementById('editWordInput');
+    const chineseInput = document.getElementById('editChineseInput');
+    const phoneticInput = document.getElementById('editPhoneticInput');
+    const message = document.getElementById('editMessage');
+
+    if (!panel || !wordInput || !chineseInput || !phoneticInput) {
+        console.error('编辑面板元素缺失');
+        return;
+    }
+
+    const current = wordList[index];
+
+    wordInput.value = current.word || '';
+    chineseInput.value = current.chinese || '';
+    phoneticInput.value = current.phonetic || '';
+    if (title) {
+        title.textContent = `编辑词汇：${current.word}`;
+    }
+    if (message) {
+        message.className = 'message';
+        message.textContent = '';
+    }
+
+    panel.classList.remove('hidden');
+    refreshWordListDisplay();
+}
+
+/**
+ * 取消编辑
+ */
+function cancelEditWord() {
+    editingWordIndex = null;
+    editingOriginalWord = '';
+
+    const panel = document.getElementById('editWordPanel');
+    if (panel) {
+        panel.classList.add('hidden');
+    }
+
+    const message = document.getElementById('editMessage');
+    if (message) {
+        message.className = 'message';
+        message.textContent = '';
+    }
+
+    refreshWordListDisplay();
+}
+
+/**
+ * 保存编辑后的词汇
+ */
+async function saveEditedWord() {
+    if (editingWordIndex === null || editingWordIndex < 0 || editingWordIndex >= wordList.length) {
+        showMessage('未选择要编辑的词汇', 'error', 'editMessage');
+        return;
+    }
+
+    const wordInput = document.getElementById('editWordInput');
+    const chineseInput = document.getElementById('editChineseInput');
+    const phoneticInput = document.getElementById('editPhoneticInput');
+
+    const newWord = wordInput ? wordInput.value.trim() : '';
+    const newChinese = chineseInput ? chineseInput.value.trim() : '';
+    const newPhonetic = phoneticInput ? phoneticInput.value.trim() : '';
+
+    if (!newWord || !newChinese) {
+        showMessage('请填写完整的词汇信息', 'error', 'editMessage');
+        return;
+    }
+
+    try {
+        showLoading('正在更新词汇...');
+
+        const updated = await apiClient.updateWord(editingOriginalWord, {
+            word: newWord,
+            chinese: newChinese,
+            phonetic: newPhonetic
+        });
+
+        wordList[editingWordIndex] = {
+            word: updated.word,
+            chinese: updated.chinese,
+            phonetic: updated.phonetic
+        };
+
+        editingOriginalWord = updated.word;
+
+        showMessage('词汇更新成功！', 'success', 'editMessage');
+        updateStats();
+        refreshWordListDisplay();
+
+        setTimeout(() => {
+            cancelEditWord();
+        }, 800);
+    } catch (error) {
+        console.error('更新词汇失败:', error);
+
+        if (error.status === 409) {
+            showMessage('该单词已存在，无法更新', 'error', 'editMessage');
+        } else if (error.status === 404) {
+            showMessage('词汇不存在或已被删除', 'error', 'editMessage');
+        } else {
+            showMessage('更新词汇失败: ' + error.message, 'error', 'editMessage');
+        }
+    } finally {
+        hideLoading();
+    }
+}
+
+/**
+ * 删除指定索引的词汇
+ * @param {number} index - 词汇在列表中的索引
+ */
+async function confirmDeleteWord(index) {
+    if (typeof index !== 'number' || index < 0 || index >= wordList.length) {
+        console.warn('无效的删除索引:', index);
+        return;
+    }
+
+    const target = wordList[index];
+    const confirmed = window.confirm(`确定要删除 "${target.word}" 吗？该操作无法撤销。`);
+    if (!confirmed) {
+        return;
+    }
+
+    const isEditingTarget = editingWordIndex === index;
+    const editingWordSnapshot = editingOriginalWord;
+
+    try {
+        showLoading('正在删除词汇...');
+        await apiClient.deleteWord(target.word);
+
+        wordList.splice(index, 1);
+
+        if (isEditingTarget || (editingWordSnapshot && editingWordSnapshot === target.word)) {
+            cancelEditWord();
+        } else if (editingWordIndex !== null && index < editingWordIndex) {
+            editingWordIndex -= 1;
+        }
+
+        showMessage(`已删除词汇：${target.word}`, 'success');
+        updateStats();
+        refreshWordListDisplay();
+    } catch (error) {
+        console.error('删除词汇失败:', error);
+
+        if (error.status === 404) {
+            showMessage('词汇不存在或已被删除', 'error');
+        } else {
+            showMessage('删除词汇失败: ' + error.message, 'error');
+        }
+    } finally {
+        hideLoading();
+    }
 }
 
 // ==================== 学习数据分析 ====================
